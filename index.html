@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0a1a">
+<title>HomeSync — Chore Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --glass: rgba(255,255,255,0.06);
+    --glass-border: rgba(255,255,255,0.12);
+    --glass-hover: rgba(255,255,255,0.10);
+    --accent: #7c6aff;
+    --accent2: #ff6ab0;
+    --teal: #00d4b8;
+    --bg1: #0a0a1a;
+    --text: #f0efff;
+    --muted: rgba(240,239,255,0.45);
+    --subtle: rgba(240,239,255,0.18);
+    --danger: #ff5f7e;
+    --me-bg: rgba(124,106,255,0.18);
+    --me-text: #b0a4ff;
+    --partner-bg: rgba(255,106,176,0.18);
+    --partner-text: #ffabdb;
+    --both-bg: rgba(0,212,184,0.15);
+    --both-text: #5ff0dc;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --blur: blur(20px);
+    --shadow-sm: 0 2px 12px rgba(0,0,0,0.3);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--bg1); color: var(--text); min-height: 100dvh; overflow-x: hidden; }
+
+  .bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.35; }
+  .orb1 { width: 420px; height: 420px; background: #3d28c4; top: -120px; left: -100px; animation: drift1 18s ease-in-out infinite alternate; }
+  .orb2 { width: 340px; height: 340px; background: #c4287a; bottom: -80px; right: -80px; animation: drift2 22s ease-in-out infinite alternate; }
+  .orb3 { width: 260px; height: 260px; background: #0899a0; top: 50%; left: 60%; animation: drift3 15s ease-in-out infinite alternate; }
+  @keyframes drift1 { from { transform: translate(0,0) scale(1); } to { transform: translate(40px,60px) scale(1.15); } }
+  @keyframes drift2 { from { transform: translate(0,0) scale(1); } to { transform: translate(-50px,-40px) scale(1.1); } }
+  @keyframes drift3 { from { transform: translate(0,0); } to { transform: translate(-60px,50px) scale(1.2); } }
+
+  .app { position: relative; z-index: 1; max-width: 520px; margin: 0 auto; padding: 24px 16px 100px; min-height: 100dvh; }
+
+  .app-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 28px; }
+  .app-title { font-family: 'DM Serif Display', serif; font-size: 32px; font-weight: 400; letter-spacing: -0.5px; line-height: 1.1; }
+  .app-title span { color: var(--accent); font-style: italic; }
+  .header-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .week-chip { font-size: 11px; color: var(--muted); background: var(--glass); border: 0.5px solid var(--glass-border); padding: 5px 10px; border-radius: 999px; backdrop-filter: var(--blur); }
+  .sync-badge { font-size: 11px; padding: 4px 10px; border-radius: 999px; border: 0.5px solid; display: flex; align-items: center; gap: 5px; }
+  .sync-badge.connected { background: rgba(0,212,184,0.12); border-color: rgba(0,212,184,0.3); color: var(--both-text); }
+  .sync-badge.disconnected { background: rgba(255,95,126,0.12); border-color: rgba(255,95,126,0.3); color: #ff8fa3; }
+  .sync-badge.connecting { background: rgba(124,106,255,0.12); border-color: rgba(124,106,255,0.3); color: var(--me-text); }
+  .sync-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .sync-badge.connected .sync-dot { background: var(--teal); animation: blink 2s ease-in-out infinite; }
+  .sync-badge.disconnected .sync-dot { background: #ff5f7e; }
+  .sync-badge.connecting .sync-dot { background: var(--accent); animation: blink 0.8s ease-in-out infinite; }
+  @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+  .names-bar { display: flex; gap: 8px; margin-bottom: 20px; }
+  .name-pill { display: flex; align-items: center; gap: 7px; background: var(--glass); border: 0.5px solid var(--glass-border); border-radius: 999px; padding: 6px 14px; backdrop-filter: var(--blur); flex: 1; }
+  .name-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .dot-me { background: var(--accent); }
+  .dot-partner { background: var(--accent2); }
+  .name-pill input { background: none; border: none; outline: none; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; color: var(--text); width: 100%; }
+  .name-pill input::placeholder { color: var(--muted); }
+
+  .progress-card { background: var(--glass); border: 0.5px solid var(--glass-border); border-radius: var(--radius); padding: 16px 18px; backdrop-filter: var(--blur); margin-bottom: 20px; box-shadow: var(--shadow-sm); }
+  .progress-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .progress-label { font-size: 12px; color: var(--muted); font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+  .progress-count { font-size: 13px; font-weight: 600; color: var(--text); }
+  .progress-track { height: 4px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--teal)); transition: width 0.4s cubic-bezier(.4,0,.2,1); }
+  .split-row { display: flex; gap: 8px; margin-top: 12px; }
+  .split-chip { flex: 1; text-align: center; padding: 6px; border-radius: var(--radius-sm); font-size: 11px; font-weight: 500; }
+  .split-chip.me { background: var(--me-bg); color: var(--me-text); }
+  .split-chip.partner { background: var(--partner-bg); color: var(--partner-text); }
+  .split-chip.both { background: var(--both-bg); color: var(--both-text); }
+  .split-num { display: block; font-size: 18px; font-weight: 600; margin-bottom: 2px; }
+
+  .add-card { background: var(--glass); border: 0.5px solid var(--glass-border); border-radius: var(--radius); padding: 14px 16px; backdrop-filter: var(--blur); margin-bottom: 20px; box-shadow: var(--shadow-sm); display: flex; flex-direction: column; gap: 10px; }
+  .add-input { background: rgba(255,255,255,0.05); border: 0.5px solid var(--glass-border); border-radius: var(--radius-sm); padding: 10px 14px; font-family: 'DM Sans', sans-serif; font-size: 14px; color: var(--text); outline: none; width: 100%; transition: border-color 0.2s, background 0.2s; }
+  .add-input:focus { border-color: var(--accent); background: rgba(124,106,255,0.08); }
+  .add-input::placeholder { color: var(--muted); }
+  .add-row { display: flex; gap: 8px; }
+  .add-select { flex: 1; background: rgba(255,255,255,0.05); border: 0.5px solid var(--glass-border); border-radius: var(--radius-sm); padding: 9px 10px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text); outline: none; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='rgba(240,239,255,0.4)'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; padding-right: 28px; }
+  .add-select option { background: #1a1a3a; color: var(--text); }
+  .add-btn { padding: 9px 18px; border-radius: var(--radius-sm); background: var(--accent); border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600; color: #fff; transition: transform 0.15s, opacity 0.15s; white-space: nowrap; }
+  .add-btn:active { transform: scale(0.96); opacity: 0.85; }
+
+  .day-section { margin-bottom: 18px; }
+  .day-header { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; padding-left: 4px; display: flex; align-items: center; gap: 8px; }
+  .day-header::after { content: ''; flex: 1; height: 0.5px; background: var(--subtle); }
+
+  .task-card { background: var(--glass); border: 0.5px solid var(--glass-border); border-radius: var(--radius-sm); padding: 12px 14px; backdrop-filter: var(--blur); margin-bottom: 6px; display: flex; align-items: center; gap: 10px; transition: opacity 0.25s, background 0.2s; animation: slideIn 0.25s ease; }
+  .task-card:hover { background: var(--glass-hover); }
+  .task-card.done { opacity: 0.4; }
+  .task-card.done .task-name { text-decoration: line-through; color: var(--muted); }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .check-btn { width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0; border: 1.5px solid var(--subtle); background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.2s, border-color 0.2s, transform 0.15s; }
+  .check-btn:active { transform: scale(0.88); }
+  .check-btn.checked { background: var(--teal); border-color: var(--teal); }
+  .check-icon { display: none; }
+  .check-btn.checked .check-icon { display: block; }
+  .task-name { font-size: 14px; font-weight: 400; flex: 1; color: var(--text); line-height: 1.4; }
+  .assignee-badge { font-size: 11px; font-weight: 600; padding: 3px 10px; border-radius: 999px; flex-shrink: 0; letter-spacing: 0.02em; }
+  .badge-me { background: var(--me-bg); color: var(--me-text); }
+  .badge-partner { background: var(--partner-bg); color: var(--partner-text); }
+  .badge-both { background: var(--both-bg); color: var(--both-text); }
+  .del-btn { background: none; border: none; cursor: pointer; color: var(--subtle); font-size: 18px; line-height: 1; padding: 0 2px; transition: color 0.2s; flex-shrink: 0; font-weight: 300; }
+  .del-btn:hover { color: var(--danger); }
+
+  .ai-card { background: var(--glass); border: 0.5px solid var(--glass-border); border-radius: var(--radius); padding: 16px 18px; backdrop-filter: var(--blur); margin-bottom: 16px; box-shadow: var(--shadow-sm); }
+  .ai-card-header { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .ai-icon { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .ai-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .ai-subtitle { font-size: 11px; color: var(--muted); }
+  .ai-prompt-row { display: flex; gap: 8px; }
+  .ai-input { flex: 1; background: rgba(255,255,255,0.05); border: 0.5px solid var(--glass-border); border-radius: var(--radius-sm); padding: 9px 12px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text); outline: none; transition: border-color 0.2s; }
+  .ai-input:focus { border-color: var(--accent); }
+  .ai-input::placeholder { color: var(--muted); }
+  .ai-send-btn { padding: 9px 16px; border-radius: var(--radius-sm); background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; cursor: pointer; font-size: 13px; font-weight: 600; color: #fff; transition: transform 0.15s, opacity 0.15s; white-space: nowrap; }
+  .ai-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .ai-send-btn:not(:disabled):active { transform: scale(0.96); }
+  .ai-response { margin-top: 12px; font-size: 13px; line-height: 1.7; color: var(--muted); display: none; border-top: 0.5px solid var(--glass-border); padding-top: 12px; }
+  .ai-response.visible { display: block; }
+  .ai-loader { display: inline-flex; gap: 4px; align-items: center; }
+  .ai-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+  .ai-dot:nth-child(2) { animation-delay: 0.2s; background: var(--accent2); }
+  .ai-dot:nth-child(3) { animation-delay: 0.4s; background: var(--teal); }
+  @keyframes pulse { 0%,100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1); } }
+
+  .bottom-bar { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  .bottom-btn { flex: 1; min-width: 100px; padding: 11px; border-radius: var(--radius-sm); background: var(--glass); border: 0.5px solid var(--glass-border); color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.2s, color 0.2s; backdrop-filter: var(--blur); }
+  .bottom-btn:hover { background: var(--glass-hover); color: var(--text); }
+
+  .empty-state { text-align: center; padding: 24px 0; color: var(--muted); font-size: 13px; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 20px; }
+  .modal-overlay.hidden { display: none; }
+  .modal { background: #141428; border: 0.5px solid var(--glass-border); border-radius: var(--radius); padding: 24px; max-width: 400px; width: 100%; box-shadow: 0 24px 64px rgba(0,0,0,0.6); animation: modalIn 0.25s ease; }
+  @keyframes modalIn { from { opacity: 0; transform: translateY(20px) scale(0.97); } to { opacity: 1; transform: none; } }
+  .modal h2 { font-family: 'DM Serif Display', serif; font-size: 22px; margin-bottom: 6px; }
+  .modal p { font-size: 13px; color: var(--muted); line-height: 1.6; margin-bottom: 14px; }
+  .modal label { display: block; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 5px; margin-top: 12px; }
+  .modal input { width: 100%; background: rgba(255,255,255,0.05); border: 0.5px solid var(--glass-border); border-radius: var(--radius-sm); padding: 11px 14px; font-family: 'DM Sans', sans-serif; font-size: 13px; color: var(--text); outline: none; }
+  .modal input:focus { border-color: var(--accent); }
+  .modal input::placeholder { color: var(--muted); }
+  .modal-btn { width: 100%; padding: 12px; border-radius: var(--radius-sm); background: var(--accent); border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 14px; font-weight: 600; color: #fff; margin-top: 16px; transition: opacity 0.15s; }
+  .modal-btn:hover { opacity: 0.9; }
+  .modal-skip { width: 100%; margin-top: 8px; padding: 10px; background: none; border: none; cursor: pointer; font-family: 'DM Sans', sans-serif; font-size: 12px; color: var(--muted); text-decoration: underline; }
+  .modal-note { font-size: 11px; color: var(--subtle); margin-top: 10px; line-height: 1.5; }
+  .tab-row { display: flex; gap: 4px; margin-bottom: 16px; }
+  .tab-btn { flex: 1; padding: 8px; border-radius: var(--radius-sm); background: rgba(255,255,255,0.04); border: 0.5px solid var(--glass-border); color: var(--muted); font-family: 'DM Sans', sans-serif; font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .tab-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+</style>
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<!-- Setup Modal -->
+<div class="modal-overlay" id="setup-modal">
+  <div class="modal">
+    <h2>Welcome to <em style="font-style:italic;color:var(--accent)">HomeSync</em></h2>
+    <p>Connect to Firebase for real-time sync with your partner, or use locally without sync.</p>
+
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchTab('firebase')">Firebase Sync</button>
+      <button class="tab-btn" onclick="switchTab('local')">Local only</button>
+      <button class="tab-btn" onclick="switchTab('apikey')">AI (Anthropic)</button>
+    </div>
+
+    <div class="tab-content active" id="tab-firebase">
+      <p style="margin-bottom:8px">Paste your Firebase config values below. Both phones use the same values.</p>
+      <label>API Key</label>
+      <input id="fb-apikey" value="AIzaSyCY31LgPARloeFKPuecWCazk0nnqkCsGek">
+      <label>Project ID</label>
+      <input id="fb-projectid" value="homesync-5e901">
+      <label>App ID</label>
+      <input id="fb-appid" value="1:797270894673:web:ddb922a1b5c18b2c1b3070">
+      <p class="modal-note">Find these in Firebase Console → Project Settings → Your apps → SDK setup</p>
+    </div>
+
+    <div class="tab-content" id="tab-local">
+      <p>Tasks will be saved on this device only. You can add Firebase sync later via the ⚙ button.</p>
+    </div>
+
+    <div class="tab-content" id="tab-apikey">
+      <p>Add your Anthropic API key to enable the AI assistant (Claude Opus 4.6).</p>
+      <label>Anthropic API Key</label>
+      <input type="password" id="anthropic-key" placeholder="sk-ant-api03-…">
+      <p class="modal-note">Get your key at console.anthropic.com — stored only on your device.</p>
+    </div>
+
+    <button class="modal-btn" onclick="saveSetup()">Save & Start</button>
+    <button class="modal-skip" onclick="skipSetup()">Skip for now</button>
+  </div>
+</div>
+
+<div class="app">
+  <div class="app-header">
+    <div>
+      <div class="app-title">Home<span>Sync</span></div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;font-weight:400">Welcome, Can &amp; Yaren 👋</div>
+      <div class="week-chip" id="week-label"></div>
+    </div>
+    <div class="header-right">
+      <div class="sync-badge disconnected" id="sync-badge">
+        <div class="sync-dot"></div>
+        <span id="sync-text">Not synced</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="names-bar">
+    <div class="name-pill">
+      <div class="name-dot dot-me"></div>
+      <input id="name1" placeholder="Your name" value="Me" oninput="savePref();render()">
+    </div>
+    <div class="name-pill">
+      <div class="name-dot dot-partner"></div>
+      <input id="name2" placeholder="Partner's name" value="Partner" oninput="savePref();render()">
+    </div>
+  </div>
+
+  <div class="progress-card">
+    <div class="progress-top">
+      <span class="progress-label">This week</span>
+      <span class="progress-count" id="prog-text">0 / 0 done</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill" id="prog-fill" style="width:0%"></div>
+    </div>
+    <div class="split-row">
+      <div class="split-chip me"><span class="split-num" id="me-count">0</span><span id="me-label">Me</span></div>
+      <div class="split-chip partner"><span class="split-num" id="partner-count">0</span><span id="partner-label">Partner</span></div>
+      <div class="split-chip both"><span class="split-num" id="both-count">0</span><span>Together</span></div>
+    </div>
+  </div>
+
+  <div class="add-card">
+    <input class="add-input" id="new-task" placeholder="Add a chore…" onkeydown="if(event.key==='Enter')addTask()">
+    <div class="add-row">
+      <select class="add-select" id="new-who">
+        <option value="me">Me</option>
+        <option value="partner">Partner</option>
+        <option value="both">Together</option>
+      </select>
+      <select class="add-select" id="new-day">
+        <option>Mon</option><option>Tue</option><option>Wed</option>
+        <option>Thu</option><option>Fri</option><option>Sat</option><option>Sun</option>
+      </select>
+      <button class="add-btn" onclick="addTask()">+ Add</button>
+    </div>
+  </div>
+
+  <div id="task-list"></div>
+
+  <div class="ai-card">
+    <div class="ai-card-header">
+      <div class="ai-icon">✦</div>
+      <div>
+        <div class="ai-title">AI Assistant</div>
+        <div class="ai-subtitle">Powered by Claude Opus 4.6</div>
+      </div>
+    </div>
+    <div class="ai-prompt-row">
+      <input class="ai-input" id="ai-input" placeholder="Ask anything about your chores…" onkeydown="if(event.key==='Enter')askAI()">
+      <button class="ai-send-btn" id="ai-btn" onclick="askAI()">Ask ✦</button>
+    </div>
+    <div class="ai-response" id="ai-response"></div>
+  </div>
+
+  <div class="bottom-bar">
+    <button class="bottom-btn" onclick="resetWeek()">↺ Reset week</button>
+    <button class="bottom-btn" onclick="suggestChores()">✦ Suggest</button>
+    <button class="bottom-btn" onclick="openSettings()">⚙ Settings</button>
+  </div>
+</div>
+
+<!-- Firebase SDKs -->
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+import { getDatabase, ref, set, onValue, remove } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js';
+
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+let tasks = [];
+let nextId = 1;
+let anthropicKey = '';
+let db = null;
+let fbConfig = null;
+
+// ─── Tab switching ───────────────────────────────────────────
+window.switchTab = function(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => b.classList.toggle('active', ['firebase','local','apikey'][i] === tab));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + tab).classList.add('active');
+};
+
+// ─── Setup & storage ─────────────────────────────────────────
+window.saveSetup = function() {
+  const apikey = document.getElementById('fb-apikey').value.trim();
+  const projectId = document.getElementById('fb-projectid').value.trim();
+  const appId = document.getElementById('fb-appid').value.trim();
+  const ak = document.getElementById('anthropic-key').value.trim();
+
+  if (ak) { anthropicKey = ak; localStorage.setItem('hs_ak', ak); }
+
+  if (apikey && projectId && appId) {
+    const cfg = { apiKey: apikey, projectId, appId, databaseURL: `https://${projectId}-default-rtdb.europe-west1.firebasedatabase.app` };
+    localStorage.setItem('hs_fb', JSON.stringify(cfg));
+    initFirebase(cfg);
+  }
+  document.getElementById('setup-modal').classList.add('hidden');
+};
+
+window.skipSetup = function() {
+  document.getElementById('setup-modal').classList.add('hidden');
+  loadLocal();
+  render();
+};
+
+window.openSettings = function() {
+  const saved = localStorage.getItem('hs_fb');
+  if (saved) {
+    const c = JSON.parse(saved);
+    document.getElementById('fb-apikey').value = c.apiKey || '';
+    document.getElementById('fb-projectid').value = c.projectId || '';
+    document.getElementById('fb-appid').value = c.appId || '';
+  }
+  const ak = localStorage.getItem('hs_ak') || '';
+  document.getElementById('anthropic-key').value = ak;
+  document.getElementById('setup-modal').classList.remove('hidden');
+};
+
+function loadLocal() {
+  const saved = localStorage.getItem('hs_tasks');
+  if (saved) { const p = JSON.parse(saved); tasks = p.tasks || []; nextId = p.nextId || 1; }
+  else { setDefaultTasks(); }
+  const prefs = localStorage.getItem('hs_prefs');
+  if (prefs) { const p = JSON.parse(prefs); document.getElementById('name1').value = p.n1||'Me'; document.getElementById('name2').value = p.n2||'Partner'; }
+}
+
+function setDefaultTasks() {
+  tasks = [
+    {id:1,name:'Vacuum living room',who:'me',day:'Mon',done:false},
+    {id:2,name:'Grocery shopping',who:'both',day:'Sat',done:false},
+    {id:3,name:'Cook dinner',who:'partner',day:'Tue',done:false},
+    {id:4,name:'Take out trash',who:'me',day:'Wed',done:false},
+    {id:5,name:'Laundry',who:'partner',day:'Thu',done:false},
+    {id:6,name:'Clean bathroom',who:'both',day:'Sat',done:false},
+  ];
+  nextId = 7;
+}
+
+window.savePref = function() {
+  localStorage.setItem('hs_prefs', JSON.stringify({
+    n1: document.getElementById('name1').value,
+    n2: document.getElementById('name2').value
+  }));
+};
+
+// ─── Firebase ────────────────────────────────────────────────
+function initFirebase(cfg) {
+  try {
+    setSyncBadge('connecting', 'Connecting…');
+    const app = initializeApp(cfg);
+    db = getDatabase(app);
+    fbConfig = cfg;
+
+    const tasksRef = ref(db, 'tasks');
+    onValue(tasksRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        tasks = Object.values(data).sort((a,b) => a.id - b.id);
+        nextId = Math.max(...tasks.map(t => t.id), 0) + 1;
+      } else {
+        setDefaultTasks();
+        pushAllToFirebase();
+      }
+      setSyncBadge('connected', 'Synced');
+      render();
+    }, (error) => {
+      setSyncBadge('disconnected', 'Sync error');
+      loadLocal(); render();
+    });
+  } catch(e) {
+    setSyncBadge('disconnected', 'Config error');
+    loadLocal(); render();
+  }
+}
+
+function pushAllToFirebase() {
+  if (!db) return;
+  tasks.forEach(t => set(ref(db, `tasks/${t.id}`), t));
+}
+
+function saveTask(task) {
+  if (db) { set(ref(db, `tasks/${task.id}`), task); }
+  else { localStorage.setItem('hs_tasks', JSON.stringify({tasks, nextId})); }
+}
+
+function deleteTask(id) {
+  if (db) { remove(ref(db, `tasks/${id}`)); }
+  else { tasks = tasks.filter(t => t.id !== id); localStorage.setItem('hs_tasks', JSON.stringify({tasks, nextId})); render(); }
+}
+
+function setSyncBadge(state, text) {
+  const badge = document.getElementById('sync-badge');
+  badge.className = 'sync-badge ' + state;
+  document.getElementById('sync-text').textContent = text;
+}
+
+// ─── Render ──────────────────────────────────────────────────
+window.render = function() {
+  const names = getNames();
+  const now = new Date();
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - ((now.getDay()+6)%7));
+  const sunday = new Date(monday); sunday.setDate(monday.getDate()+6);
+  const fmt = d => d.toLocaleDateString('tr-TR', {day:'numeric', month:'short'});
+  document.getElementById('week-label').textContent = `${fmt(monday)} – ${fmt(sunday)}`;
+  document.getElementById('me-label').textContent = names.me;
+  document.getElementById('partner-label').textContent = names.partner;
+
+  const done = tasks.filter(t=>t.done).length;
+  const total = tasks.length;
+  const pct = total ? Math.round(done/total*100) : 0;
+  document.getElementById('prog-fill').style.width = pct+'%';
+  document.getElementById('prog-text').textContent = `${done} / ${total} done`;
+
+  const pending = tasks.filter(t=>!t.done);
+  document.getElementById('me-count').textContent = pending.filter(t=>t.who==='me').length;
+  document.getElementById('partner-count').textContent = pending.filter(t=>t.who==='partner').length;
+  document.getElementById('both-count').textContent = pending.filter(t=>t.who==='both').length;
+
+  const list = document.getElementById('task-list');
+  list.innerHTML = '';
+  let hasAny = false;
+
+  DAYS.forEach(day => {
+    const dayTasks = tasks.filter(t=>t.day===day);
+    if (!dayTasks.length) return;
+    hasAny = true;
+    const sec = document.createElement('div');
+    sec.className = 'day-section';
+    sec.innerHTML = `<div class="day-header">${day}</div>`;
+    dayTasks.forEach(t => {
+      const card = document.createElement('div');
+      card.className = 'task-card' + (t.done?' done':'');
+      card.innerHTML = `
+        <button class="check-btn ${t.done?'checked':''}" onclick="toggle(${t.id})">
+          <svg class="check-icon" width="11" height="9" viewBox="0 0 11 9" fill="none">
+            <polyline points="1,4.5 4,7.5 10,1" stroke="#0a0a1a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <span class="task-name">${t.name}</span>
+        <span class="assignee-badge badge-${t.who}">${names[t.who]}</span>
+        <button class="del-btn" onclick="delTask(${t.id})">×</button>
+      `;
+      sec.appendChild(card);
+    });
+    list.appendChild(sec);
+  });
+
+  if (!hasAny) list.innerHTML = '<div class="empty-state">No chores yet — add one above!</div>';
+};
+
+function getNames() {
+  return {
+    me: document.getElementById('name1').value || 'Me',
+    partner: document.getElementById('name2').value || 'Partner',
+    both: 'Together'
+  };
+}
+
+// ─── Task actions ────────────────────────────────────────────
+window.toggle = function(id) {
+  const t = tasks.find(t=>t.id===id);
+  if (!t) return;
+  t.done = !t.done;
+  saveTask(t);
+  if (!db) render();
+};
+
+window.delTask = function(id) {
+  deleteTask(id);
+};
+
+window.addTask = function() {
+  const inp = document.getElementById('new-task');
+  const name = inp.value.trim();
+  if (!name) return;
+  const task = {id: nextId++, name, who: document.getElementById('new-who').value, day: document.getElementById('new-day').value, done: false};
+  tasks.push(task);
+  saveTask(task);
+  inp.value = '';
+  if (!db) render();
+};
+
+window.resetWeek = function() {
+  if (!confirm('Reset all tasks for a new week?')) return;
+  tasks.forEach(t => { t.done = false; saveTask(t); });
+  if (!db) render();
+};
+
+// ─── AI ──────────────────────────────────────────────────────
+window.askAI = async function(overridePrompt) {
+  const key = anthropicKey || localStorage.getItem('hs_ak') || '';
+  if (!key) { openSettings(); return; }
+
+  const names = getNames();
+  const inputEl = document.getElementById('ai-input');
+  const prompt = overridePrompt || inputEl.value.trim();
+  if (!prompt) return;
+
+  const respEl = document.getElementById('ai-response');
+  const btn = document.getElementById('ai-btn');
+  btn.disabled = true;
+  respEl.className = 'ai-response visible';
+  respEl.innerHTML = '<div class="ai-loader"><div class="ai-dot"></div><div class="ai-dot"></div><div class="ai-dot"></div></div>';
+
+  const taskSummary = DAYS.flatMap(d =>
+    tasks.filter(t=>t.day===d).map(t => `- ${t.name} (${t.who==='me'?names.me:t.who==='partner'?names.partner:'Together'}, ${d}${t.done?' ✓':''})`)
+  ).join('\n') || 'No tasks yet.';
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': key,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-6',
+        max_tokens: 1000,
+        system: `You are a helpful household assistant for a couple named ${names.me} and ${names.partner}.\nCurrent weekly chores:\n${taskSummary}\nBe concise, friendly, and practical. Keep responses under 150 words.`,
+        messages: [{role:'user', content: prompt}]
+      })
+    });
+    const data = await res.json();
+    if (data.error) respEl.textContent = 'Error: ' + data.error.message;
+    else {
+      respEl.innerHTML = (data.content?.find(b=>b.type==='text')?.text || '').replace(/\n/g,'<br>');
+      if (!overridePrompt) inputEl.value = '';
+    }
+  } catch(e) {
+    respEl.textContent = 'Could not reach AI. Check your key and connection.';
+  }
+  btn.disabled = false;
+};
+
+window.suggestChores = function() {
+  const names = getNames();
+  askAI(`Suggest 5 practical weekly household chores for ${names.me} and ${names.partner}. Include who should do each and which day.`);
+};
+
+// ─── Init ────────────────────────────────────────────────────
+(function init() {
+  anthropicKey = localStorage.getItem('hs_ak') || '';
+  const prefs = localStorage.getItem('hs_prefs');
+  if (prefs) { const p = JSON.parse(prefs); document.getElementById('name1').value = p.n1||'Can'; document.getElementById('name2').value = p.n2||'Yaren'; }
+  else { document.getElementById('name1').value = 'Can'; document.getElementById('name2').value = 'Yaren'; }
+
+  document.getElementById('setup-modal').classList.add('hidden');
+
+  const cfg = {
+    apiKey: 'AIzaSyCY31LgPARloeFKPuecWCazk0nnqkCsGek',
+    projectId: 'homesync-5e901',
+    appId: '1:797270894673:web:ddb922a1b5c18b2c1b3070',
+    databaseURL: 'https://homesync-5e901-default-rtdb.europe-west1.firebasedatabase.app'
+  };
+  localStorage.setItem('hs_fb', JSON.stringify(cfg));
+  initFirebase(cfg);
+
+  const now = new Date();
+  document.getElementById('new-day').value = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][now.getDay()];
+})();
+</script>
+</body>
+</html>
